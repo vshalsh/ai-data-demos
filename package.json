@@ -1,0 +1,32 @@
+{
+  "name": "ai-data-demos",
+  "version": "1.0.0",
+  "private": false,
+  "license": "MIT",
+  "description": "A hub of open-source, LLM-agnostic AI + data demos: Text-to-SQL, auto-EDA, data quality, CSV cleaning, data dictionary, document extraction, document Q&A, and grounded RAG. Runs on local Ollama (no API key) or any cloud LLM.",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint"
+  },
+  "dependencies": {
+    "marked": "^14.1.4",
+    "next": "^15.5.18",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "sanitize-html": "^2.13.1",
+    "sql.js": "^1.12.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@types/sanitize-html": "^2.13.0",
+    "@types/sql.js": "^1.4.9",
+    "autoprefixer": "^10.4.20",
+    "postcss": "^8.4.49",
+    "tailwindcss": "^3.4.17",
+    "typescript": "^5"
+  }
+}
