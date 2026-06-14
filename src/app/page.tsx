@@ -5,6 +5,7 @@ import { llmInfo } from '@/lib/llm';
 export const dynamic = 'force-dynamic';
 
 const DEMOS = [
+  { href: '/multimodal', icon: 'vision', title: 'Multimodal Playground', desc: 'Drop in an image → describe, detect objects, OCR, parse charts, or ask.' },
   { href: '/talk-to-data', icon: 'pipeline', title: 'Talk to Your Data', desc: 'Ask a CSV in plain English → SQL → table + chart.' },
   { href: '/eda', icon: 'dashboard', title: 'Auto-EDA Dashboard', desc: 'Instant profiling, charts, and an AI summary of a CSV.' },
   { href: '/data-quality', icon: 'shield', title: 'Data Quality Scorecard', desc: 'Missing values, duplicates, outliers, format issues → score.' },

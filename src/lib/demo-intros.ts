@@ -42,4 +42,9 @@ export const DEMO_INTROS: Record<string, DemoIntro> = {
     useCase: 'Bootstrap governance documentation and spot sensitive or PII columns for a data catalog or compliance review.',
     steps: ['Load a sample dataset or upload a CSV.', 'Review the inferred descriptions, PII flags, and sensitivity.', 'Download the Markdown dictionary.'],
   },
+  'multimodal': {
+    what: 'A real-time visual playground: hand the AI an image and it parses what it sees — describing the scene, detecting objects, reading text (OCR), extracting data from charts or receipts, or answering your questions about it.',
+    useCase: 'Prototype multimodal features fast — OCR a receipt, read a chart, caption a photo, or triage images — without building a vision pipeline first. Images need a vision-capable backend (Ollama/Llava locally, or a cloud vision LLM).',
+    steps: ['Pick a sample image or upload your own.', 'Tap a task: Describe, Detect objects, Read text, or Parse data.', 'Or type your own question with “Ask anything”.', 'Read the grounded result and try another task.'],
+  },
 };

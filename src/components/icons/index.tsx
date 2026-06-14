@@ -162,10 +162,21 @@ export const MediumIcon = (props: IconProps) => (
   </svg>
 );
 
+// Vision / multimodal — a camera lens with an aperture (perception)
+export const VisionIcon = (props: IconProps) => (
+  <svg {...base(props)}>
+    <rect x="3" y="6" width="18" height="13" rx="2.5" />
+    <path d="M8 6 9.2 3.6a1 1 0 0 1 .9-.6h3.8a1 1 0 0 1 .9.6L16 6" />
+    <circle cx="12" cy="12.5" r="3.4" />
+    <path d="M12 9.1v6.8M9.05 10.8l5.9 3.4M9.05 14.2l5.9-3.4" strokeWidth="1.1" />
+  </svg>
+);
+
 // Icon registry: maps a string key (stored in DB) to a component.
 import type { ComponentType } from 'react';
 export const ICONS: Record<string, ComponentType<IconProps>> = {
   brain: BrainIcon,
+  vision: VisionIcon,
   pipeline: PipelineIcon,
   cloud: CloudIcon,
   dashboard: DashboardIcon,

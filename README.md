@@ -21,6 +21,7 @@ edition of those demos.
 
 | Route | Demo | What it does | Needs a model? |
 |---|---|---|---|
+| `/multimodal` | **Multimodal Playground** | Image → describe, detect objects, read text (OCR), parse a chart/table, or ask — start instantly with a sample | Yes (vision model) |
 | `/talk-to-data` | **Talk to Your Data** | NL question → read-only SQL → table + chart (in-memory SQLite) | Yes |
 | `/eda` | **Auto-EDA Dashboard** | Column profiling + auto charts + AI narrative | Charts/profile: no · narrative: optional |
 | `/data-quality` | **Data Quality Scorecard** | Missing/duplicate/outlier/format checks → score | Checks: no · summary: optional |
@@ -43,12 +44,16 @@ cp .env.example .env.local
 ### Option A — local, no API key (Ollama)
 ```bash
 # install https://ollama.com, then:
-ollama pull llama3.1
-npm run dev        # http://localhost:3000
+ollama pull llama3.1        # text demos
+ollama pull llava           # vision demos (Multimodal Playground, image inputs)
+npm run dev                 # http://localhost:3000
 ```
+The Multimodal Playground (and any image input) uses a **vision model**; set
+`OLLAMA_VISION_MODEL` if you prefer another (e.g. `llama3.2-vision`). PDF input still
+needs the cloud backend below.
 
 ### Option B — cloud (Google Gemini)
-Set in `.env.local` (required if you want PDF/image inputs in extraction / doc-Q&A):
+Set in `.env.local` (required for PDF inputs, and an easy option for all image tasks):
 ```env
 LLM_PROVIDER=gemini
 GEMINI_API_KEY=your-key-here

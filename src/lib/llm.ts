@@ -6,6 +6,9 @@
 const PROVIDER = (process.env.LLM_PROVIDER || 'ollama').toLowerCase();
 const OLLAMA_URL = process.env.OLLAMA_URL || 'http://localhost:11434';
 const OLLAMA_MODEL = process.env.OLLAMA_MODEL || 'llama3.1';
+// A vision-capable local model is used for image inputs (multimodal). The text
+// model above (e.g. llama3.1) cannot see images, so this is configured separately.
+const OLLAMA_VISION_MODEL = process.env.OLLAMA_VISION_MODEL || 'llava';
 const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-flash-latest';
 
 export function isLlmConfigured(): boolean {
@@ -63,24 +66,50 @@ async function callText(prompt: string, opts: { json?: boolean; maxTokens?: numb
   return (data.response || '').trim();
 }
 
-// --- multimodal (PDF/image) — cloud only ---
+// --- multimodal (PDF/image) ---
+// Cloud (Gemini) handles PDFs and images. Local Ollama handles IMAGES via a
+// vision model (e.g. llava) by passing the base64 in the `images` array; Ollama
+// cannot read PDFs, so PDF input still requires the cloud backend.
 async function callMultimodal(system: string, doc: DocPart, user: string, json: boolean): Promise<string> {
-  if (PROVIDER !== 'gemini') {
-    throw new Error('This file type (PDF/image) needs a vision-capable backend. Set LLM_PROVIDER=gemini with a key, or upload a text file (.txt/.md/.csv).');
+  if (PROVIDER === 'gemini') {
+    const key = process.env.GEMINI_API_KEY;
+    if (!key) throw new Error('LLM_PROVIDER=gemini but GEMINI_API_KEY is not set.');
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent?key=${encodeURIComponent(key)}`;
+    const res = await fetch(url, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts: [{ text: system }, { inline_data: { mime_type: doc.mimeType, data: doc.base64 } }, { text: user }] }],
+        generationConfig: { temperature: 0, maxOutputTokens: 2048, thinkingConfig: { thinkingBudget: 0 }, ...(json ? { responseMimeType: 'application/json' } : {}) },
+      }),
+    });
+    if (!res.ok) throw new Error(`Gemini request failed (${res.status}).`);
+    const data = (await res.json()) as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> };
+    return (data.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('').trim();
   }
-  const key = process.env.GEMINI_API_KEY;
-  if (!key) throw new Error('LLM_PROVIDER=gemini but GEMINI_API_KEY is not set.');
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent?key=${encodeURIComponent(key)}`;
-  const res = await fetch(url, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ role: 'user', parts: [{ text: system }, { inline_data: { mime_type: doc.mimeType, data: doc.base64 } }, { text: user }] }],
-      generationConfig: { temperature: 0, maxOutputTokens: 2048, thinkingConfig: { thinkingBudget: 0 }, ...(json ? { responseMimeType: 'application/json' } : {}) },
-    }),
-  });
-  if (!res.ok) throw new Error(`Gemini request failed (${res.status}).`);
-  const data = (await res.json()) as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> };
-  return (data.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('').trim();
+
+  // Ollama: images only (no PDF). Requires a vision model such as `llava`.
+  if (doc.mimeType === 'application/pdf') {
+    throw new Error('Local Ollama cannot read PDFs. Set LLM_PROVIDER=gemini with a key for PDF input, or use an image/text file.');
+  }
+  let res: Response;
+  try {
+    res = await fetch(`${OLLAMA_URL}/api/generate`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: OLLAMA_VISION_MODEL,
+        prompt: `${system}\n\n${user}`,
+        images: doc.base64 ? [doc.base64] : [],
+        stream: false,
+        options: { temperature: 0 },
+        ...(json ? { format: 'json' } : {}),
+      }),
+    });
+  } catch {
+    throw new Error(`Could not reach Ollama at ${OLLAMA_URL}. Is it running? (\`ollama serve\` and \`ollama pull ${OLLAMA_VISION_MODEL}\`)`);
+  }
+  if (!res.ok) throw new Error(`Ollama vision request failed (${res.status}). Try \`ollama pull ${OLLAMA_VISION_MODEL}\`.`);
+  const data = (await res.json()) as { response?: string };
+  return (data.response || '').trim();
 }
 
 // ---------------- High-level task functions (same shapes as the hosted site) ----------------
@@ -97,6 +126,19 @@ export async function answerFromDocument(question: string, doc: DocPart, languag
   if (isMultimodal(doc)) return callMultimodal(system, doc, `QUESTION: ${question}`, false) || 'No answer was returned.';
   const prompt = `${system}\n\nDOCUMENT:\n${doc.text || ''}\n\nQUESTION: ${question}`;
   return (await callText(prompt, { maxTokens: 2048 })) || 'No answer was returned. Please try a different question.';
+}
+
+// Analyze an image with a task instruction (the multimodal playground).
+// `question` is only used for the free-form "ask" mode. Returns Markdown.
+export async function analyzeImage(instruction: string, image: { mimeType: string; base64: string }, question?: string, language = 'English'): Promise<string> {
+  const system =
+    'You are a precise visual analysis assistant. Look only at the provided image and respond to the task. ' +
+    `Write the entire answer in ${language}. ` +
+    'Ground every statement in what is actually visible — never invent details, text, or numbers that are not in the image. ' +
+    'If something is unclear or not present, say so plainly. Format the answer in clean Markdown (short paragraphs, lists, or a table where it helps).';
+  const task = question?.trim() ? `${instruction}\n\nUSER QUESTION: ${question.trim()}` : instruction;
+  return (await callMultimodal(system, { mimeType: image.mimeType, base64: image.base64 }, `TASK: ${task}`, false))
+    || 'No response was returned. Please try a different image or task.';
 }
 
 export interface ExtractResult {
